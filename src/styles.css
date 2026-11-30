@@ -682,12 +682,19 @@ html:has(.game), html:has(.game) body, html:has(.game) #root { height: 100%; ove
   .app:has(.game) .game { padding-block: 5px 0; }
 }
 
-/* ---------- bets panel beside the game ---------- */
+/* ---------- bets panel beside the game ----------
+   From 860px wide (the lobby iframe too) the panel sits beside the stage and the bet deck runs full width
+   underneath. .play steps aside (display: contents) so its parts share one grid with the panel. */
 .bets-panel { display: none; }
-@media (min-width: 1100px) {
-  .app:has(.game) .game-grid { flex-direction: row; gap: 14px; }
-  .app:has(.game) .play { flex: 1; }
-  .bets-panel { display: flex; flex-direction: column; flex: none; width: clamp(244px, 19vw, 280px); min-height: 0; overflow: hidden; border-radius: 12px;
+@media (min-width: 860px) {
+  .app:has(.game) .game-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(232px, 24vw, 280px); grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'top bets' 'stage bets' 'deck deck'; gap: 0 12px; align-items: stretch; }
+  .app:has(.game) .play { display: contents; }
+  .app:has(.game) .play-top { grid-area: top; margin-bottom: 12px; }
+  .app:has(.game) .stage { grid-area: stage; margin-right: 0; }
+  .app:has(.game) .deck { grid-area: deck; margin-top: 12px; }
+  .app:has(.game) .low { grid-column: 1 / -1; margin-top: 6px; }
+  .bets-panel { grid-area: bets; display: flex; flex-direction: column; flex: none; min-height: 0; overflow: hidden; border-radius: 12px;
     background: var(--panel-bg); border: 1px solid #33402c; box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.06), 0 8px 22px rgba(0,0,0,0.3); position: relative; }
   .bets-panel::before { content: ""; position: absolute; left: 14px; right: 14px; top: -1px; height: 2px; background: linear-gradient(90deg, transparent, rgba(255, 214, 120, 0.7), transparent); }
 }
@@ -727,12 +734,7 @@ li.won .bp-win { color: var(--win); }
 li.lost .bp-win { color: var(--loss); }
 .bp-empty { display: block !important; padding: 18px 10px !important; text-align: center; color: var(--muted); background: none !important; }
 
-/* with the bets panel beside it, the road picker stacks its two buttons so the bets keep their room */
-@media (min-width: 1100px) {
-  .app:has(.game) .deck { grid-template-columns: 210px minmax(0, 1fr); }
-  .app:has(.game) .route-bar { gap: 4px; padding: 6px; }
-  .app:has(.game) .route-info span { display: none; }
-  .app:has(.game) .seg { grid-template-columns: minmax(0, 1fr); gap: 3px; }
-  .app:has(.game) .seg-btn { min-height: 32px; justify-content: flex-start; padding: 3px 8px; }
-  .app:has(.game) .seg-hint { display: none; }
+/* a narrower panel (lobby iframe): names get the avatars' room */
+@media (min-width: 860px) and (max-width: 1099px) {
+  .bp-av { display: none; }
 }
