@@ -5,8 +5,8 @@
    Picking a route and the other players on screen are only for show: the API has one crash point per round. */
 import { CG } from '../engine/core.js';
 import type { Phase, RouteKey, Scene, SceneState } from '../engine/core.js';
-import { LiveCrashClient, type LiveRound, type LiveSnapshot, type MyBet as ServerBet } from '../api/liveCrash';
-import { r2, type Wallet } from './wallet';
+import { LiveCrashClient, type LiveRound, type LiveSnapshot, type MyBet as ServerBet, type PublicBet } from '../api/liveCrash';
+import { currencySign, r2, type Wallet } from './wallet';
 
 export const BET_TIME = 6;
 export const VH = 540;
@@ -14,12 +14,15 @@ export const VH = 540;
 const MIN_VW = 500;
 
 export const x2 = (m: number) => m.toFixed(2) + '×';
-export const money = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** An amount with the player's currency, e.g. R1,250.00. */
+export const money = (v: number) => currencySign() + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export type SlotStatus = 'none' | 'placed' | 'active' | 'cashed' | 'lost';
 export interface Slot { status: SlotStatus; amount: number; at?: number; pay?: number; queued: boolean; busy?: boolean; }
 export interface SlotSettings { bet: number; autoOn: boolean; autoAt: number; autoBet: boolean; }
 export interface Bot { name: string; bet: number; target: number; route: RouteKey; status: 'in' | 'cashed' | 'lost'; at: number; when?: number; }
+/** Another real player's bet this round, from the server. */
+export interface OtherBet { key: string; name: string; amount: number; at: number | null; win: number | null; }
 export interface TopWin { name: string; bet: number; at: number; win: number; round: number; you: boolean; }
 export interface HistoryEntry { v: number; dot: string | null; detail: string; }
 export interface MyBet { id: number; game: string; round: number; slot: number; amount: number; at: number | null; pay: number; result: number; time: number; }
@@ -45,6 +48,7 @@ export interface Snapshot {
   forkPassed: boolean;
   slots: [Slot, Slot];
   bots: Bot[];
+  others: OtherBet[];
   history: HistoryEntry[];
   round: { nonce: number; hash: string | null };
   fair: Fairness | null;
@@ -118,6 +122,8 @@ export class GameController {
   private forkPassed = false;
   private slots: [Slot, Slot] = [emptySlot(), emptySlot()];
   private bots: Bot[] = [];
+  private others: OtherBet[] = [];
+  private me = '';
   private cashAt: number | null = null;
   private st: unknown = null;
   private punch = 0;
@@ -143,6 +149,8 @@ export class GameController {
       round: (r) => this.onRound(r, false),
       tick: (m) => { if (this.phase === 'running') this.lastTickM = Math.max(this.lastTickM, m); },
       myBet: (b, balance) => { this.wallet.set(balance); this.onServerBet(b); },
+      betPlaced: (b) => this.onOtherBet(b),
+      cashedOut: (b) => this.onOtherBet(b),
       resync: (s) => this.applySnapshot(s),
       status: (s, msg) => { this.conn = s; this.connMsg = msg || ''; if (s === 'offline' && msg) this.toast(msg); },
     };
@@ -202,6 +210,7 @@ export class GameController {
     const c = s.config;
     this.minBet = c.minBet; this.maxBet = c.maxBet; this.maxWin = c.maxWin; this.maxMult = c.maxMultiplier; this.slotCount = c.slots; this.minAuto = c.minAutoCashOut; this.growth = c.growthRate; this.betTime = c.bettingMs / 1000;
     this.wallet.set(s.balance, s.player.currency);
+    this.me = s.player.username;
     const fork = this.scene.fork;
     histories[this.scene.id] = s.state.history.map((h) => ({
       v: h.crashPoint, dot: null,
@@ -211,6 +220,8 @@ export class GameController {
     this.fair = { roundId: s.state.round.id, nonce: s.state.round.nonce, hash: s.state.fairness.currentServerSeedHash, prevSeed: prev?.serverSeed ?? null, prevHash: prev?.hash ?? null };
     this.onRound(s.state.round, true);
     for (const b of s.state.myBets) this.onServerBet(b, true);
+    this.others = [];
+    for (const b of s.state.bets) this.onOtherBet(b);
     this.emit();
   }
 
@@ -240,6 +251,7 @@ export class GameController {
     const queued = this.slots.map((s) => s.queued);
     this.slots = [emptySlot(), emptySlot()];
     this.bots = this.makeBots();
+    this.others = [];
     if (silent) return;
     const set = this.settings();
     queued.forEach((q, i) => { if (q || set[i].autoBet) void this.placeBet(i, set[i].autoBet && !q); });
@@ -277,6 +289,16 @@ export class GameController {
       if (Math.random() < 0.12) target *= 3;
       return { name, bet: bets[Math.floor(Math.random() * bets.length)], target: Math.max(1.01, r2(target)), route: (Math.random() < 0.5 ? 'L' : 'R') as RouteKey, status: 'in' as const, at: 0 };
     });
+  }
+
+  /** Other real players' bets in this round; your own come through MyBet. Names are partly hidden. */
+  private onOtherBet(b: PublicBet) {
+    if (!this.round || b.roundId !== this.round.id || b.player === this.me) return;
+    const key = b.player + ':' + b.slot, n = b.player || 'Player', name = n.length > 3 ? n.slice(0, 2) + '***' + n.slice(-1) : n[0] + '***';
+    const row: OtherBet = { key, name, amount: b.amount, at: b.cashedOutAt, win: b.win };
+    const i = this.others.findIndex((o) => o.key === key);
+    this.others = i < 0 ? [...this.others, row] : this.others.map((o, k) => (k === i ? row : o));
+    this.emit();
   }
 
   /* ---------- bets ---------- */
@@ -455,11 +477,11 @@ export class GameController {
     const mine = this.slots.reduce((s, x) => s + x.amount, 0);
     this.snap = {
       phase: this.phase, m: this.m, countdown: this.countdown, betTime: this.betTime, route: this.route, routeLocked: this.isRouteLocked(), forkPassed: this.forkPassed,
-      slots: [this.slots[0], this.slots[1]], bots: this.bots, history: histories[sc.id],
+      slots: [this.slots[0], this.slots[1]], bots: this.bots, others: this.others, history: histories[sc.id],
       round: { nonce: this.round ? this.round.id : 0, hash: this.round ? this.round.serverSeedHash : null }, fair: this.fair ? { ...this.fair } : null,
       myBets, topWins: topWins[sc.id], hud: { label, mult, sub },
-      players: this.bots.length + this.slots.filter((s) => s.status !== 'none').length,
-      wagered: this.bots.reduce((s, b) => s + b.bet, 0) + mine,
+      players: this.bots.length + this.others.length + this.slots.filter((s) => s.status !== 'none').length,
+      wagered: this.bots.reduce((s, b) => s + b.bet, 0) + this.others.reduce((s, o) => s + o.amount, 0) + mine,
       conn: this.conn, connMsg: this.connMsg, minBet: this.minBet, maxBet: this.maxBet, maxWin: this.maxWin, maxMultiplier: this.maxMult, minAuto: this.minAuto, slotCount: this.slotCount,
     };
     this.listeners.forEach((l) => l());

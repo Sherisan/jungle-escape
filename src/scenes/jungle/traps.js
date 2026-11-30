@@ -379,60 +379,164 @@ const drawPython = (ctx, x, floorY, T, strike) => {
 };
 
 /* ---------- carnivorous plant ---------- */
-/** One lobe of the trap: hinge at the right, a red rim along the lip and long pale spines. */
-const jawSprite = () => hd('t-jaw2', 140, 88, (g, W, H) => {
-  const hX = W - 6, hY = H - 8, lip = (t) => { const it = 1 - t; return [it * it * 10 + 2 * it * t * 52 + t * t * hX, it * it * (H - 24) + 2 * it * t * (H - 6) + t * t * hY]; };
-  // spines along the lip, under the lobe
-  for (let i = 0; i < 13; i++) {
-    const t = 0.02 + (i / 12) * 0.86, [px, py] = lip(t), L = 22 - t * 10, a = 1.75 - t * 0.5;
-    const ex = px + Math.cos(a) * L, ey = py + Math.sin(a) * L;
-    g.fillStyle = lin(g, px, py, ex, ey, [[0, '#d8f0a0'], [0.7, '#f4f6d0'], [1, '#c0303a']]);
-    poly(g, [[px - 2.6, py], [px + 2.6, py], [ex, ey]]); g.fill(); g.strokeStyle = 'rgba(40,60,20,0.6)'; g.lineWidth = 0.8; g.stroke();
+/* Drawn like a real Venus flytrap: two shallow green lobes hinged on a midrib, red inside with a pale
+   green rim, and long slender cilia along each margin that cross like bars when the trap shuts. */
+const LOBE = { W: 164, H: 72, HX: 155, HY: 42 };
+/** A point on a lobe's margin, hinge at the origin, the lobe reaching left: t = 0 at the tip, 1 at the hinge.
+    Turned open by `a`; s = 1 for the upper lobe, -1 for the lower; k shrinks it towards the hinge. */
+const lipPt = (t, a = 0, s = 1, k = 1) => {
+  const it = 1 - t, x = (-122 * it * it - 140 * it * t) * k, y = (-10 * it * it + 12 * it * t) * k, c = Math.cos(a), n = Math.sin(a);
+  return [x * c - y * n, s * (x * n + y * c)];
+};
+const lipPath = (g, a, s, k, t0, t1, move) => {
+  for (let i = 0; i <= 18; i++) { const p = lipPt(t0 + ((t1 - t0) * i) / 18, a, s, k); if (i === 0 && move) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]); }
+};
+const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+/** One slender cilium from (px, py) at angle a, curling slightly at the tip. */
+const cilium = (g, px, py, a, L, w, cols) => {
+  const ex = px + Math.cos(a) * L, ey = py + Math.sin(a) * L, b = a + 0.32, mx = px + Math.cos(b) * L * 0.55, my = py + Math.sin(b) * L * 0.55, nx = -Math.sin(a) * w, ny = Math.cos(a) * w;
+  g.fillStyle = lin(g, px, py, ex, ey, cols);
+  g.beginPath(); g.moveTo(px + nx, py + ny); g.quadraticCurveTo(mx + nx * 0.45, my + ny * 0.45, ex, ey); g.quadraticCurveTo(mx - nx * 0.45, my - ny * 0.45, px - nx, py - ny); g.closePath(); g.fill();
+};
+const CILIA = [[0, '#86402a'], [0.22, '#a9c86a'], [0.7, '#e4efb4'], [1, '#fbfbe6']];
+/** One lobe seen from outside: a shallow green shell with fine veins and a gloss, a pale rim, and its cilia. */
+const jawSprite = () => hd('t-lobe3', LOBE.W, LOBE.H, (g) => {
+  g.translate(LOBE.HX, LOBE.HY);
+  // cilia first, so the rim covers their roots
+  for (let i = 0; i < 21; i++) {
+    const t = 0.012 + (i / 20) * 0.9, [px, py] = lipPt(t);
+    cilium(g, px, py, 2.42 - t * 0.6 + Math.sin(i * 2.3) * 0.05, 29 - t * 16, 1.6, CILIA);
   }
-  const lobe = () => { g.beginPath(); g.moveTo(hX, hY); g.bezierCurveTo(W - 42, 2, 46, -2, 10, H - 24); g.quadraticCurveTo(52, H - 6, hX, hY); g.closePath(); };
-  lobe(); g.fillStyle = lin(g, 0, 0, 0, H, [[0, '#b2e874'], [0.5, '#58a844'], [0.8, '#8a3a3a'], [1, '#d23a52']]); g.fill();
-  g.save(); lobe(); g.clip();
-  g.strokeStyle = '#e03a54'; g.lineWidth = 12; g.beginPath(); g.moveTo(10, H - 24); g.quadraticCurveTo(52, H - 6, hX, hY); g.stroke();
-  g.strokeStyle = 'rgba(255,170,180,0.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(14, H - 27); g.quadraticCurveTo(52, H - 11, hX - 4, hY - 4); g.stroke();
-  g.strokeStyle = 'rgba(16,54,22,0.55)'; g.lineWidth = 1.3;
-  for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(hX - 2, hY - 2); g.quadraticCurveTo(W - 44 - i * 8, 16 - i, 22 + i * 13, H - 26 + i * 2); g.stroke(); }
-  g.fillStyle = 'rgba(160,30,40,0.35)'; for (let i = 0; i < 10; i++) { g.beginPath(); g.ellipse(26 + i * 9, 28 + Math.sin(i * 1.7) * 9, 2.2, 1.6, 0, 0, TAU); g.fill(); }
-  g.fillStyle = 'rgba(255,255,230,0.35)'; g.beginPath(); g.ellipse(70, 16, 32, 5, -0.12, 0, TAU); g.fill();
+  const shell = () => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-34, -18, -104, -62, -122, -10); g.quadraticCurveTo(-70, 6, 0, 0); g.closePath(); };
+  shell(); g.fillStyle = lin(g, 0, -36, 0, 4, [[0, '#2c7432'], [0.35, '#57a842'], [0.75, '#94cf5e'], [1, '#c4e286']]); g.fill();
+  g.save(); shell(); g.clip();
+  g.fillStyle = rad(g, 0, -4, 2, 70, [[0, 'rgba(8,36,14,0.5)'], [1, 'rgba(8,36,14,0)']]); g.fillRect(-130, -60, 140, 70);
+  // a blush of red creeping in from the margin, as on a sunlit trap
+  g.globalAlpha = 0.32; g.strokeStyle = '#c0403a'; g.lineWidth = 16; g.beginPath(); lipPath(g, 0, 1, 1, 0, 0.8, true); g.stroke(); g.globalAlpha = 1;
+  // veins fanning from the midrib to the margin
+  for (let i = 0; i < 10; i++) {
+    const t = 0.03 + i * 0.085, [ex, ey] = lipPt(t), cy = -34 + i * 2.6;
+    g.beginPath(); g.moveTo(-3, -2); g.quadraticCurveTo(ex * 0.55, cy, ex, ey - 2);
+    g.strokeStyle = 'rgba(14,58,22,0.3)'; g.lineWidth = 1.4; g.stroke(); g.strokeStyle = 'rgba(226,255,180,0.22)'; g.lineWidth = 0.7; g.stroke();
+  }
+  g.fillStyle = 'rgba(30,80,30,0.35)'; const r = U.rng(9);
+  for (let i = 0; i < 16; i++) { g.beginPath(); g.arc(-110 + r() * 90, -26 + r() * 20, 0.6 + r(), 0, TAU); g.fill(); }
+  g.fillStyle = 'rgba(255,255,230,0.16)'; g.beginPath(); g.ellipse(-72, -21, 34, 5, -0.3, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(255,255,240,0.32)'; g.beginPath(); g.ellipse(-86, -23, 12, 2, -0.4, 0, TAU); g.fill();
+  // the pale margin
+  g.beginPath(); lipPath(g, 0, 1, 1, 0, 1, true); g.strokeStyle = 'rgba(206,232,140,0.95)'; g.lineWidth = 6; g.stroke(); g.strokeStyle = '#f2f8cc'; g.lineWidth = 1.4; g.stroke();
   g.restore();
-  lobe(); g.strokeStyle = '#0a2010'; g.lineWidth = 2.2; g.stroke();
+  shell(); g.strokeStyle = '#0a2010'; g.lineWidth = 2; g.stroke();
 });
-const flytrapBase = () => hd('t-flybase2', 200, 100, (g, W, H) => {
+/** Fixed spots on each inner face, as (t along the margin, u from the far margin to the near one). */
+const MAW = (() => {
+  const r = U.rng(88), glands = [], lights = [];
+  for (let i = 0; i < 46; i++) glands.push([0.06 + r() * 0.78, 0.1 + r() * 0.72, 0.55 + r() * 0.8]);
+  for (let i = 0; i < 16; i++) lights.push([0.08 + r() * 0.7, 0.2 + r() * 0.6, 0.5 + r() * 0.5]);
+  return { glands, lights, hairs: [[0.3, 0.48], [0.47, 0.3], [0.58, 0.6]], nectar: [[0.1, 1.9], [0.27, 2.3], [0.45, 1.6], [0.62, 1.9]] };
+})();
+/** Inside the open trap, in hinge space: two glossy red faces with a green rim, cupping a deep throat,
+    the far margin's cilia across it, trigger hairs, nectar beads and a sticky strand that drips. */
+const drawMaw = (ctx, open, T) => {
+  const FAR = 0.36, KF = 0.8, fa = open * FAR, show = clamp((open - 0.12) / 0.3, 0, 1), fu = lipPt(0, fa, 1, KF);
+  // the throat between the far margins
+  ctx.beginPath(); lipPath(ctx, fa, 1, KF, 1, 0, true); ctx.quadraticCurveTo(fu[0] + 30, 0, fu[0], -fu[1]); lipPath(ctx, fa, -1, KF, 0, 1, false); ctx.closePath();
+  ctx.fillStyle = rad(ctx, -36, 0, 2, 70, [[0, '#7c0e28'], [0.5, '#380410'], [1, '#140106']]); ctx.fill();
+  glow(ctx, -34, 0, 28, '#ff4a6a', (0.3 + 0.12 * Math.sin(T * 3.1)) * show, 20);
+  for (const s of [1, -1]) {
+    const nt = lipPt(0, open, s), ft = lipPt(0, fa, s, KF), cap = [Math.min(nt[0], ft[0]) - 5, (nt[1] + ft[1]) / 2];
+    const face = () => { ctx.beginPath(); lipPath(ctx, open, s, 1, 1, 0, true); ctx.quadraticCurveTo(cap[0], cap[1], ft[0], ft[1]); lipPath(ctx, fa, s, KF, 0, 1, false); ctx.closePath(); };
+    const at = (t, u) => mix(lipPt(t, fa, s, KF), lipPt(t, open, s), u);
+    face(); ctx.fillStyle = rad(ctx, 0, 0, 4, 128, [[0, '#4a0614'], [0.35, '#9a1230'], [0.72, '#d42840'], [1, '#e84a48']]); ctx.fill();
+    ctx.save(); face(); ctx.clip();
+    // faint veins, then the dense digestive glands that give the face its texture
+    ctx.strokeStyle = 'rgba(70,0,16,0.28)'; ctx.lineWidth = 1;
+    for (let i = 0; i < 7; i++) { const t = 0.06 + i * 0.12, a = lipPt(Math.min(1, t + 0.22), fa, s, KF), b = lipPt(t, open, s), m = mix(a, b, 0.5); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(m[0] - 6, m[1], b[0], b[1]); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(84,0,20,0.55)'; ctx.beginPath();
+    for (const [t, u, r] of MAW.glands) { const p = at(t, u); ctx.moveTo(p[0] + r, p[1]); ctx.arc(p[0], p[1], r, 0, TAU); }
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,140,150,0.4)'; ctx.beginPath();
+    for (const [t, u, r] of MAW.lights) { const p = at(t, u); ctx.moveTo(p[0] + r, p[1]); ctx.arc(p[0], p[1], r, 0, TAU); }
+    ctx.fill();
+    // the green marginal zone fading into the red, along the near margin
+    ctx.beginPath(); lipPath(ctx, open, s, 1, 0, 1, true);
+    ctx.strokeStyle = 'rgba(150,186,80,0.3)'; ctx.lineWidth = 18; ctx.stroke();
+    ctx.strokeStyle = 'rgba(176,210,96,0.75)'; ctx.lineWidth = 9; ctx.stroke();
+    ctx.strokeStyle = '#e2efa2'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.beginPath(); lipPath(ctx, fa, s, KF, 0, 1, true); ctx.strokeStyle = 'rgba(176,210,96,0.7)'; ctx.lineWidth = 3; ctx.stroke();
+    // a wet gloss
+    ctx.fillStyle = 'rgba(255,236,240,0.5)';
+    for (const [t, u, w] of [[0.24, 0.62, 10], [0.42, 0.7, 6], [0.58, 0.55, 4]]) { const p = at(t, u); ctx.beginPath(); ctx.ellipse(p[0], p[1], w, 1.6, -s * open * 0.7, 0, TAU); ctx.fill(); }
+    ctx.restore();
+    // the far margin's cilia, in shade, reaching across the throat
+    for (let i = 0; i < 11; i++) {
+      const t = 0.03 + i * 0.075, p = lipPt(t, fa, s, KF);
+      cilium(ctx, p[0], p[1], s > 0 ? Math.PI * 0.62 + fa : -Math.PI * 0.62 - fa, (15 - t * 9) * show, 1, [[0, '#5a3a1e'], [0.4, '#7e9a50'], [1, '#c8d498']]);
+    }
+    // three trigger hairs on each face
+    ctx.strokeStyle = 'rgba(240,226,180,0.7)'; ctx.lineWidth = 0.9; ctx.fillStyle = 'rgba(255,244,214,0.8)';
+    for (const [t, u] of MAW.hairs) { const p = at(t, u), q = [p[0] - 2, p[1] - s * 5.5 * show]; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.beginPath(); ctx.arc(q[0], q[1], 0.9, 0, TAU); ctx.fill(); }
+    // nectar beads glistening on the rim
+    for (const [t, r] of MAW.nectar) {
+      const p = at(t, 0.9);
+      ctx.fillStyle = 'rgba(236,255,200,0.85)'; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p[0] - r * 0.35, p[1] - r * 0.35, r * 0.38, 0, TAU); ctx.fill();
+    }
+  }
+  if (show <= 0) return;
+  // a sticky strand from margin to margin, with a bead sliding down it
+  const a = lipPt(0.34, open, 1), b = lipPt(0.3, open, -1), cx = (a[0] + b[0]) / 2 - 16 * open - Math.sin(T * 2) * 3, cy = (a[1] + b[1]) / 2 + 4;
+  const path = () => { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(cx, cy, b[0], b[1]); };
+  path(); ctx.strokeStyle = U.rgba('#e6ffd0', 0.25 * show); ctx.lineWidth = 3.2; ctx.stroke();
+  path(); ctx.strokeStyle = U.rgba('#f4ffe6', 0.7 * show); ctx.lineWidth = 1; ctx.stroke();
+  const u = U.wrap(T * 0.35, 1), it = 1 - u;
+  ctx.fillStyle = U.rgba('#f4ffe6', 0.85 * show); ctx.beginPath(); ctx.arc(it * it * a[0] + 2 * it * u * cx + u * u * b[0], it * it * a[1] + 2 * it * u * cy + u * u * b[1], 1.6, 0, TAU); ctx.fill();
+  // a drop gathering on the lower margin, then falling
+  const lp = lipPt(0.16, open, -1), ph = U.wrap(T * 0.55, 1), dl = 4 + Math.min(ph, 0.75) * 24, fall = Math.max(0, ph - 0.75) * 4;
+  ctx.strokeStyle = U.rgba('#eaffd6', 0.6 * show); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(lp[0], lp[1]); ctx.lineTo(lp[0] - 1, lp[1] + (fall ? 5 : dl)); ctx.stroke();
+  ctx.fillStyle = U.rgba('#eaffd6', 0.85 * show * (1 - fall * 0.8)); ctx.beginPath(); ctx.ellipse(lp[0] - 1, lp[1] + dl + fall * 60, 2.4, 3, 0, 0, TAU); ctx.fill();
+};
+/** Both lobes about the hinge at the origin, opened by `open`. */
+const lobes = (g, open) => {
+  for (const s of [1, -1]) { g.save(); g.scale(1, s); g.rotate(open); g.drawImage(jawSprite(), -LOBE.HX, -LOBE.HY, LOBE.W, LOBE.H); g.restore(); }
+};
+const flytrapBase = () => hd('t-flybase3', 200, 100, (g, W, H) => {
   const r = U.rng(61);
   for (let i = 0; i < 9; i++) bigLeaf(g, W / 2 + (r() - 0.5) * 34, H, 64 + r() * 36, 15 + r() * 8, -Math.PI / 2 + (r() - 0.5) * 2.7, '#9ad858', '#3c9a44', '#14562e', 0);
-  // two small closed buds beside the big head
-  for (const [bx, s] of [[W / 2 - 52, 0.9], [W / 2 + 56, 0.75]]) {
-    g.strokeStyle = '#2f6a26'; g.lineWidth = 4 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(W / 2, H); g.quadraticCurveTo(bx, H - 20, bx, H - 44 * s); g.stroke();
-    g.save(); g.translate(bx, H - 50 * s); g.scale(s, s);
-    g.fillStyle = lin(g, -10, 0, 10, 0, [[0, '#b2e874'], [1, '#3c8a3a']]); g.beginPath(); g.ellipse(0, 0, 9, 13, 0.2, 0, TAU); g.fill(); g.strokeStyle = '#0a2010'; g.lineWidth = 1.6; g.stroke();
-    g.strokeStyle = '#e03a54'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(-2, -12); g.quadraticCurveTo(1, 0, -1, 12); g.stroke();
-    g.restore();
+  // two young traps, shut, on their own stalks beside the big one
+  for (const [bx, s, tilt] of [[W / 2 - 54, 0.9, -0.5], [W / 2 + 58, 0.75, 0.4]]) {
+    g.strokeStyle = '#2f6a26'; g.lineWidth = 4 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(W / 2, H); g.quadraticCurveTo(bx, H - 20, bx, H - 40 * s); g.stroke();
+    g.save(); g.translate(bx, H - 40 * s); g.rotate(Math.PI / 2 + tilt); g.scale(0.27 * s, 0.27 * s); lobes(g, 0.04); g.restore();
   }
 });
 const drawFlytrap = (ctx, x, floorY, T, snap) => {
   const sway = Math.sin(T * 2.2) * 5 * (1 - snap), hx = x + sway - snap * 22, hy = floorY - 176 + snap * 12;
   // the stalk: a thick living tube with leaves
-  const p0 = [x, floorY - 6], p1 = [x + 26, floorY - 70], p2 = [hx + 54, hy + 70], p3 = [hx + 40, hy + 22];
+  const p0 = [x, floorY - 6], p1 = [x + 26, floorY - 70], p2 = [hx + 54, hy + 70], p3 = [hx + 44, hy + 22];
   const path = () => { ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]); };
   tube(ctx, path, 12, { ink: '#0a2010', base: '#4f9a38', light: '#a6e070', belly: '#2f6a26' });
   for (const t of [0.35, 0.6]) { const p = bez(p0, p1, p2, p3, t); bigLeaf(ctx, p[0], p[1], 34, 9, t < 0.5 ? -0.6 : Math.PI + 0.5, '#9ad858', '#3c9a44', '#14562e', 0.1); }
-  const open = lerp(0.72, 0.03, snap);
-  // inside the mouth: a red glow and a string of drool
-  if (open > 0.1) {
-    ctx.save(); ctx.translate(hx + 48, hy + 20);
-    const L = 112; ctx.fillStyle = rad(ctx, -40, 0, 4, 90, [[0, '#ff6a84'], [0.6, '#a01a34'], [1, '#3a0610']]);
-    poly(ctx, [[0, 0], [-Math.cos(open) * L, -Math.sin(open) * L], [-Math.cos(open) * L, Math.sin(open) * L]]); ctx.fill();
+  // the trap breathes while it waits, then snaps shut
+  const open = lerp(0.7 + 0.05 * Math.sin(T * 2.4), 0.03, snap);
+  ctx.save(); ctx.translate(hx + 48, hy + 20); ctx.scale(1.1, 1.1);
+  if (open > 0.1) drawMaw(ctx, open, T);
+  lobes(ctx, open);
+  // a fly drawn in by the nectar, buzzing at the mouth until the trap shuts on it
+  const gone = clamp(snap * 1.6, 0, 1);
+  if (gone < 1) {
+    const fx = lerp(-118 + Math.sin(T * 1.7) * 14 + Math.sin(T * 5.3) * 3, -50, gone), fy = lerp(-14 + Math.sin(T * 2.9) * 12, 0, gone), flap = 0.5 + 0.5 * Math.sin(T * 70);
+    ctx.save(); ctx.translate(fx, fy); ctx.globalAlpha = 1 - gone; ctx.rotate(Math.sin(T * 1.7 + 1) * 0.3);
+    ctx.fillStyle = 'rgba(220,236,255,0.55)';
+    ctx.beginPath(); ctx.ellipse(1, -3, 4.2, 1.8 + flap * 1.2, -0.6, 0, TAU); ctx.ellipse(2.5, -2.6, 3.6, 1.5 + flap, -0.25, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#1c1e16'; ctx.beginPath(); ctx.ellipse(1.5, 0, 3.6, 2.2, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(-2.6, -0.3, 1.8, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#b8402a'; ctx.beginPath(); ctx.arc(-3.2, -0.9, 0.8, 0, TAU); ctx.fill();
     ctx.restore();
-    glow(ctx, hx - 18, hy + 20, 52, '#ff4a7a', 0.34 * open);
-    const dl = 14 + Math.sin(T * 2) * 6; ctx.strokeStyle = 'rgba(230,255,200,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx - 30, hy + 20 + Math.sin(open) * 40); ctx.lineTo(hx - 31, hy + 20 + Math.sin(open) * 40 + dl); ctx.stroke();
-    ctx.fillStyle = 'rgba(230,255,200,0.8)'; ctx.beginPath(); ctx.arc(hx - 31, hy + 20 + Math.sin(open) * 40 + dl, 2.4, 0, TAU); ctx.fill();
   }
-  const jaw = (sgn) => { ctx.save(); ctx.translate(hx + 48, hy + 20); ctx.scale(1, sgn); ctx.rotate(open); ctx.drawImage(jawSprite(), -134, -80, 140, 88); ctx.restore(); };
-  jaw(1); jaw(-1);
+  // the midrib where both lobes meet the stalk
+  ctx.fillStyle = rad(ctx, -3, -3, 1, 10, [[0, '#a6e070'], [0.6, '#4f9a38'], [1, '#2f6a26']]);
+  ctx.beginPath(); ctx.ellipse(1, 0, 7, 9, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#0a2010'; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.restore();
   put(ctx, flytrapBase(), x - 100, floorY - 98);
 };
 

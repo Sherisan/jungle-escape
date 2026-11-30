@@ -4,6 +4,11 @@
 export interface Stats { rounds: number; wagered: number; net: number; }
 export interface WalletSnapshot { balance: number | null; currency: string; stats: Stats; }
 
+/** The sign shown in front of amounts: R for rand, and so on. Set from the player's currency. */
+const SIGNS: Record<string, string> = { ZAR: 'R', USD: '$', EUR: '€', GBP: '£' };
+let sign = '';
+export const currencySign = () => sign;
+
 export const r2 = (v: number) => Math.floor(v * 100 + 1e-7) / 100;
 
 export class Wallet {
@@ -18,6 +23,7 @@ export class Wallet {
   /** A balance from the server. null leaves the shown balance as it is. */
   set(balance: number | null | undefined, currency?: string) {
     if (balance == null && currency == null) return;
+    if (currency != null) sign = SIGNS[currency] ?? (currency ? currency + ' ' : '');
     this.commit({ ...(balance != null ? { balance } : {}), ...(currency != null ? { currency } : {}) });
   }
   /** A bet settled: count it in the session stats. */

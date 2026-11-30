@@ -7,6 +7,7 @@ import type { Fairness as FairInfo, GameEvent, HistoryEntry, Slot, SlotSettings,
 import { r2, wallet } from '../game/wallet';
 import { sound } from '../game/audio';
 import { GameMenu, type MenuView } from './GameMenu';
+import { BetsPanel } from './BetsPanel';
 
 /** The menu button lives in the top bar (App); it opens the menu with this event. */
 export const OPEN_MENU = 'je:open-menu';
@@ -151,8 +152,7 @@ export function GameView({ scene, toast }: Props) {
           {snap && balance != null && balance < snap.minBet && <p className="low">Your balance is too low to bet.</p>}
           {snap && snap.conn === 'offline' && <p className="low">{snap.connMsg} Start the GameEngineAPI, then reload.</p>}
         </div>
-
-
+        {snap && <BetsPanel scene={scene} snap={snap} />}
       </div>
 
       {modal && (
@@ -254,7 +254,7 @@ function BetSlot({ index, set, slot, phase, m, balance, onChange, onAction }: {
   const commitBet = (v: number) => { const n = Math.max(1, r2(v || 0)); setBetText(n.toFixed(2)); onChange({ bet: n }); };
   const s = slot ? slot.status : 'none';
   let label: string, sub: string, cls: string;
-  if (phase === 'betting' && s === 'none') { label = 'Bet'; sub = money(set.bet) + ' credits'; cls = 'go'; }
+  if (phase === 'betting' && s === 'none') { label = 'Bet'; sub = money(set.bet); cls = 'go'; }
   else if (phase === 'betting' && s === 'placed') { label = 'Cancel'; sub = 'Waiting for the round'; cls = 'stop'; }
   else if (phase === 'running' && s === 'active' && slot) { label = 'Cash out'; sub = money(r2(slot.amount * m)); cls = 'cash'; }
   else if (slot?.queued) { label = 'Cancel'; sub = 'Queued for next round'; cls = 'stop'; }
