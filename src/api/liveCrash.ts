@@ -6,10 +6,15 @@
 // over SignalR (/livecrashhub) and converts server times to this page's clock.
 //
 // Session: the lobby launches the game as /?token=<jwt> (the token names the
-// game). In local dev, with no token in the URL, a demo token is fetched from
-// the API's /api/dev-token.
+// game). Opened any other way (a direct link, local dev), it plays as a demo:
+// a fresh demo token from the API's /api/dev-token, with a pretend balance that
+// starts over on every reload. No real money is touched.
 
 import * as signalR from '@microsoft/signalr';
+
+/** True while playing with a demo balance (opened without a lobby launch). */
+let demo = false;
+export const isDemo = () => demo;
 
 export const API_BASE = ((import.meta.env.VITE_GAME_API_URL as string | undefined) || 'http://localhost:5003').replace(/\/$/, '');
 
@@ -113,8 +118,8 @@ export class LiveCrashClient {
     try {
       return await this.open();
     } catch (e) {
-      // A saved dev token can outlive its 4 hours: get a fresh one.
-      if (!import.meta.env.DEV) throw e;
+      // A demo token can outlive its 4 hours: get a fresh one.
+      if (!demo) throw e;
       await this.fetchDevToken();
       return this.open();
     }
@@ -191,7 +196,7 @@ export class LiveCrashClient {
   }
 
   // Picks up the launch token (and drops it from the address bar so it isn't
-  // shared by copying the URL), falling back to a dev token locally.
+  // shared by copying the URL). Without one, it plays as a demo.
   private async loadToken() {
     const key = this.tokenKey;
     const params = new URLSearchParams(window.location.search);
@@ -205,14 +210,13 @@ export class LiveCrashClient {
     } else {
       this.token = sessionStorage.getItem(key);
     }
-    if (!this.token && import.meta.env.DEV) await this.fetchDevToken();
-    if (!this.token) throw new Error('No game session. Open the game from the lobby.');
+    if (!this.token) await this.fetchDevToken();
   }
 
   private async fetchDevToken() {
-    const res = await fetch(`${API_BASE}/api/dev-token?gameId=${encodeURIComponent(this.gameId)}`);
-    if (!res.ok) throw new Error("Can't reach the game server.");
+    const res = await fetch(`${API_BASE}/api/dev-token?gameId=${encodeURIComponent(this.gameId)}`).catch(() => null);
+    if (!res || !res.ok) throw new Error(res && res.status === 404 ? 'No game session. Open the game from the lobby.' : "Can't reach the game server.");
     this.token = (await res.json()).token;
-    sessionStorage.setItem(this.tokenKey, this.token!);
+    demo = true; // kept only in memory, so a reload starts a fresh demo balance
   }
 }

@@ -4,6 +4,7 @@ import { Lobby } from './components/Lobby';
 import { GameView, OPEN_MENU } from './components/GameView';
 import { money } from './game/controller';
 import { wallet } from './game/wallet';
+import { isDemo } from './api/liveCrash';
 import { sound } from './game/audio';
 
 /* A build with a single game skips the lobby and opens straight into that game. */
@@ -117,7 +118,7 @@ export function App() {
             {scene && <MenuButton />}
             <div className={'balance' + (flash ? ' flash-' + flash : '')} title={'Session: ' + stats.rounds + ' bets, net ' + (stats.net >= 0 ? '+' : '−') + money(Math.abs(stats.net))}>
               <span className="bal-icon" aria-hidden="true">◆</span>
-              <span className="bal-text"><span>{currency ? 'Balance · ' + currency : 'Balance'}</span><b>{balance == null ? '—' : money(balance)}</b></span>
+              <span className="bal-text"><span>{(isDemo() ? 'Demo balance' : 'Balance') + (currency ? ' · ' + currency : '')}</span><b>{balance == null ? '—' : money(balance)}</b></span>
             </div>
           </div>
         </div>
